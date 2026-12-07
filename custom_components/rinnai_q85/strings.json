@@ -1,0 +1,1 @@
+{"config":{"step":{"user":{"title":"林内 Q85","description":"使用林内智家账号连接 Q85。","data":{"username":"账号","password":"密码"}}},"error":{"cannot_connect":"无法连接林内平台","invalid_auth":"登录失败","no_device":"未找到 Q85"},"abort":{"already_configured":"此账号已配置"}}}
