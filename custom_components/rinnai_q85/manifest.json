@@ -1,0 +1,10 @@
+{
+  "domain": "rinnai_q85",
+  "name": "林内 Q85",
+  "version": "0.2.0",
+  "config_flow": true,
+  "documentation": "https://github.com/Sfgwcwdx/rinnai-q85-home-assistant",
+  "iot_class": "cloud_polling",
+  "requirements": ["paho-mqtt>=1.6.1,<3"],
+  "issue_tracker": "https://github.com/Sfgwcwdx/rinnai-q85-home-assistant/issues"
+}
