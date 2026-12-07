@@ -1,0 +1,1 @@
+部分接口结构、通信方法参考 [qsdaqsdafqr/rinnai_integration](https://github.com/qsdaqsdafqr/rinnai_integration)，该项目以 MIT 许可证发布。其版权声明及许可原文保存在 [third_party/rinnai_integration_LICENSE](third_party/rinnai_integration_LICENSE)。Q85 状态和切换语义还参考了一台设备的实际观察，不代表厂商公开协议。
