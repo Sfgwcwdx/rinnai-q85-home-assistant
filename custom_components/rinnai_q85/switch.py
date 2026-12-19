@@ -66,22 +66,25 @@ class Q85Cycle(CoordinatorEntity, SwitchEntity):
                 raise HomeAssistantError('循环操作失败，请检查林内智家状态') from exc
 
     def _publish(self, dev):
-        client = self.coordinator.rinnai_client
-        mac, code, class_id = dev.get('mac'), dev.get('authCode'), dev.get('classID')
-        if not all((mac, code, class_id)):
-            raise HomeAssistantError('设备缺少控制信息')
-        username = 'a:rinnai:SR:01:SR:' + client.username
-        connection = mqtt.Client(client_id=username + ':' + uuid.uuid4().hex[:12])
-        connection.username_pw_set(username, client.password_hash)
-        connection.tls_set()
-        try:
-            connection.connect('mqtt.rinnai.com.cn', 8883, keepalive=30)
-            connection.loop_start()
-            msg = {'code': code, 'enl': [{'data': '31', 'id': 'temporaryCycleInsulationSetting'}], 'id': class_id, 'ptn': 'J00', 'sum': '1'}
-            result = connection.publish(f'rinnai/SR/01/SR/{mac}/set/', json.dumps(msg), qos=1)
-            result.wait_for_publish(timeout=10)
-            if not result.is_published():
-                raise HomeAssistantError('循环指令发送失败')
-        finally:
-            connection.disconnect()
-            connection.loop_stop()
+        publish_setting(self.coordinator.rinnai_client, dev, 'temporaryCycleInsulationSetting', '31')
+
+
+def publish_setting(client, dev, key, data):
+    mac, code, class_id = dev.get('mac'), dev.get('authCode'), dev.get('classID')
+    if not all((mac, code, class_id)):
+        raise HomeAssistantError('设备缺少控制信息')
+    username = 'a:rinnai:SR:01:SR:' + client.username
+    connection = mqtt.Client(client_id=username + ':' + uuid.uuid4().hex[:12])
+    connection.username_pw_set(username, client.password_hash)
+    connection.tls_set()
+    try:
+        connection.connect('mqtt.rinnai.com.cn', 8883, keepalive=30)
+        connection.loop_start()
+        msg = {'code': code, 'enl': [{'data': data, 'id': key}], 'id': class_id, 'ptn': 'J00', 'sum': '1'}
+        result = connection.publish(f'rinnai/SR/01/SR/{mac}/set/', json.dumps(msg), qos=1)
+        result.wait_for_publish(timeout=10)
+        if not result.is_published():
+            raise HomeAssistantError('壁挂炉指令发送失败')
+    finally:
+        connection.disconnect()
+        connection.loop_stop()

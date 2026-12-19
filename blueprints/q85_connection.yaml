@@ -1,0 +1,99 @@
+blueprint:
+  name: 林内 Q85 连接监测与恢复
+  domain: automation
+  description: 每天 06:00 至午夜检查连接。每台设备请使用独立的提醒标记。
+  input:
+    cycle:
+      name: Q85 一键循环开关
+      selector:
+        entity:
+          filter:
+            - domain: switch
+              integration: rinnai_q85
+    alerted:
+      name: 已告警标记（请预先创建切换助手）
+      selector:
+        entity:
+          filter:
+            - domain: input_boolean
+    alarm:
+      name: 离线通知动作（可选）
+      default: []
+      selector:
+        action: {}
+    restored:
+      name: 恢复通知动作（可选）
+      default: []
+      selector:
+        action: {}
+mode: single
+max_exceeded: silent
+variables:
+  cycle: !input cycle
+  alerted: !input alerted
+  began: "{{ as_timestamp(now()) }}"
+triggers:
+  - trigger: state
+    entity_id: !input cycle
+    to: ["unknown", "unavailable", "on", "off"]
+  - trigger: time_pattern
+    minutes: "/15"
+  - trigger: homeassistant
+    event: start
+conditions:
+  - condition: template
+    value_template: "{{ is_state(alerted, 'on') or (now().hour >= 6 and not has_value(cycle)) }}"
+actions:
+  - repeat:
+      for_each: [60, 180, 360, 600]
+      sequence:
+        - wait_template: "{{ has_value(cycle) or now().hour < 6 }}"
+          timeout:
+            seconds: "{{ [0, (began | float + repeat.item - as_timestamp(now())) | round(0, 'ceil') | int] | max }}"
+          continue_on_timeout: true
+        - if:
+            - "{{ not has_value(cycle) and now().hour >= 6 and repeat.item < 600 and config_entry_id(cycle) is not none }}"
+          then:
+            - action: homeassistant.reload_config_entry
+              data:
+                entry_id: "{{ config_entry_id(cycle) }}"
+              continue_on_error: true
+  - repeat:
+      while:
+        - "{{ not has_value(cycle) and now().hour >= 6 }}"
+      sequence:
+        - if:
+            - "{{ is_state(alerted, 'off') }}"
+          then:
+            - action: persistent_notification.create
+              data:
+                notification_id: "{{ alerted }}"
+                title: 林内 Q85 连接异常
+                message: HA 已至少 10 分钟无法读取状态，请检查林内智家与网络。
+            - sequence: !input alarm
+            - action: input_boolean.turn_on
+              target:
+                entity_id: !input alerted
+        - wait_template: "{{ has_value(cycle) or now().hour < 6 }}"
+          timeout: "00:15:00"
+          continue_on_timeout: true
+        - if:
+            - "{{ not has_value(cycle) and now().hour >= 6 and config_entry_id(cycle) is not none }}"
+          then:
+            - action: homeassistant.reload_config_entry
+              data:
+                entry_id: "{{ config_entry_id(cycle) }}"
+              continue_on_error: true
+  - if:
+      - "{{ has_value(cycle) and is_state(alerted, 'on') }}"
+    then:
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: "{{ alerted }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: !input alerted
+      - if:
+          - "{{ now().hour >= 6 }}"
+        then:
+          - sequence: !input restored
